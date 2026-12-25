@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TASKFLOW</title>
+<meta name="claude:search" content="TASKFLOW is a task management web app in Kazakh with a dashboard, kanban board, list, calendar, a Git merge demo and profile settings. It has a dark glass look with violet accents.">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/framer-motion@11.11.17/dist/framer-motion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.2/babel.min.js"></script>
+<style>
+:root{--bg:#090d1f;--glass:rgba(38,44,70,.45);--line:rgba(160,170,230,.16);--tx:#f4f5ff;--mut:#9aa1c4;--ac:#7c6cff;color-scheme:dark}
+:root[data-mode=light]{--bg:#eef0fb;--glass:rgba(255,255,255,.72);--line:rgba(40,50,110,.14);--tx:#11152e;--mut:#575f85;color-scheme:light}
+body{margin:0;background:radial-gradient(60vw 50vw at 85% -10%,#6d4cff44,transparent),radial-gradient(50vw 40vw at -10% 100%,#2b7bff33,transparent),var(--bg);background-attachment:fixed;color:var(--tx);font-family:Manrope,system-ui,sans-serif;min-height:100vh}
+h1,h2,h3,.num{font-family:Unbounded,Manrope,sans-serif;letter-spacing:-.02em}
+.glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px);border-radius:22px;box-shadow:0 18px 50px -25px #0008}
+.lift{transition:transform .25s,border-color .25s}.lift:hover{transform:translateY(-3px);border-color:var(--ac)}
+.btn{display:inline-flex;gap:8px;align-items:center;justify-content:center;padding:9px 15px;border-radius:12px;border:1px solid var(--line);font-weight:700;font-size:14px;transition:.2s}.btn:hover{border-color:var(--ac)}.btn:active{transform:scale(.96)}
+.pri{background:linear-gradient(120deg,#7c6cff,#4b7dff);color:#fff}
+.inp{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.mut{color:var(--mut)}.late{border-color:#ff5470!important;box-shadow:inset 3px 0 #ff5470}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="root" style="padding:20px">TASKFLOW жүктелуде…</div>
+<script>Babel.registerPreset('tsx',{presets:[[Babel.availablePresets.typescript,{isTSX:true,allExtensions:true}],Babel.availablePresets.react]})</script>
+<script type="text/babel" data-presets="tsx">
+const {useState,useEffect}=React;
+enum TaskStatus{TODO='TODO',IN_PROGRESS='IN_PROGRESS',BLOCKED='BLOCKED',COMPLETED='COMPLETED'}
+type Priority='Low'|'Medium'|'High';
+type Task={id:number,title:string,desc:string,assignee:string,deadline:string,priority:Priority,status:TaskStatus};
+const ST={TODO:['Жоспарда','#8b93b8'],IN_PROGRESS:['Орындалуда','#4b8dff'],BLOCKED:['Бөгелген','#ffab3d'],COMPLETED:['Орындалды','#31d0a0']};
+const PR={Low:'#31d0a0',Medium:'#ffab3d',High:'#ff5470'};
+const STATUSES=Object.values(TaskStatus);
+const PEOPLE=['Алдияр','Аружан','Нұрлан','Дана'];
+const today=(tz:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const addDays=(d:string,n:number)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const isOverdue=(t:Task,tz:string)=>t.status!==TaskStatus.COMPLETED&&t.deadline<today(tz);
+const T0=today('Asia/Almaty');
+const SEED:Task[]=([['Дизайн-жүйені бекіту','Алдияр',-2,'High','IN_PROGRESS'],['Дерекқор сұлбасын құру','Нұрлан',-4,'Medium','COMPLETED'],['Авторизация бетін жасау','Аружан',1,'High','TODO'],['API құжаттамасын жазу','Дана',-1,'Low','TODO'],['Төлем модулін қосу','Нұрлан',4,'Medium','BLOCKED'],['Мобильді нұсқаны тексеру','Алдияр',2,'Medium','IN_PROGRESS'],['Презентация дайындау','Алдияр',0,'High','TODO'],['Логотипті жаңарту','Дана',-3,'Low','COMPLETED']] as any[]).map(([title,assignee,d,priority,status],i)=>({id:i+1,title,assignee,deadline:addDays(T0,d),priority,status,desc:title+' бойынша жұмыс.'}));
+
+function useStore<T>(k:string,init:T){const [v,set]=useState<T>(()=>{try{return JSON.parse(localStorage.getItem(k)!)??init}catch{return init}});useEffect(()=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},[v]);return [v,set] as const}
+const Icon=({n,s=18}:{n:string,s?:number})=>{let h='';try{const L=(window as any).lucide;const e=L.createElement(L.icons[n]);e.setAttribute('width',s);e.setAttribute('height',s);h=e.outerHTML}catch{}return <span className="inline-flex" dangerouslySetInnerHTML={{__html:h}}/>};
+const MD:any=(window as any).Motion?.motion.div||'div';
+const Tag=({c,children}:any)=><span style={{color:c,background:c+'22'}} className="text-xs font-bold px-2 py-1 rounded-lg">{children}</span>;
+const Card=({title,children,className=''}:any)=><section className={'glass p-5 min-w-0 '+className}>{title&&<h3 className="text-sm mb-4">{title}</h3>}{children}</section>;
+const Bar=({label,n,max,c}:any)=><div className="mb-3 text-sm"><div className="flex justify-between"><span>{label}</span><b>{n}</b></div><div className="h-2 rounded-full mt-1" style={{background:c+'22'}}><div className="h-2 rounded-full transition-all duration-700" style={{width:(max?n/max*100:0)+'%',background:c}}/></div></div>;
+
+const COMMITS=[
+['a1f3c2e','main','Бастапқы жоба','git init\ngit add .\ngit commit -m "Initial commit"','+ class Task { String deadline; }'],
+['b7d91a4','feature/date','deadline → LocalDate','git switch -c feature/date\ngit commit -am "Use LocalDate"','- String deadline;\n+ LocalDate deadline;'],
+['c4e08fb','feature/priority','priority өрісі','git switch -c feature/priority main\ngit commit -am "Add priority"','+ Priority priority; // LOW, MEDIUM, HIGH'],
+['d92b6c1','feature/service','TaskService әдістері','git switch -c feature/service main\ngit commit -am "Create and assign"','// TaskService.java\n+ public Task createTask(String title) {\n+   return repo.save(new Task(title));\n+ }\n+ public void assign(Task t, User u) {\n+   t.setAssignee(u);\n+ }'],
+['e15a7d9','feature/status','Жаңа мәртебелер','git switch -c feature/status main\ngit commit -am "Extend TaskStatus"','enum TaskStatus {\n  TODO,\n+ IN_PROGRESS,\n+ BLOCKED,\n  COMPLETED\n}'],
+['f630b8c','main','isOverdue() біріктіру','git switch main\ngit merge feature/date\ngit merge feature/priority feature/service feature/status\n# isOverdue() қолмен біріктірілді','public boolean isOverdue(ZoneId zone) {\n  return status != TaskStatus.COMPLETED\n    && deadline.isBefore(LocalDate.now(zone));\n}']];
+
+function Git(){const [i,setI]=useState(0);const [fix,setFix]=useStore('tf-git','');const c=COMMITS[i];
+return <div className="grid lg:grid-cols-2 gap-4">
+<Card title="Commit тарихы (демонстрация)">{COMMITS.map((x,k)=><button key={x[0]} onClick={()=>setI(k)} className={'btn w-full !justify-start mb-2 text-left '+(k===i?'pri':'')}><Icon n={k===5?'GitMerge':'GitCommitHorizontal'}/><code>{x[0]}</code><span className="flex-1">{x[2]}</span><small>{x[1]}</small></button>)}</Card>
+<Card title={c[2]}><pre className="text-xs overflow-x-auto p-3 rounded-xl bg-black/40 text-emerald-300">{c[3]}</pre><pre className="text-xs overflow-x-auto p-3 mt-3 rounded-xl bg-black/40 text-indigo-200">{c[4]}</pre></Card>
+<Card title="Қақтығыс: board-layout.json (жою / өзгерту)" className="lg:col-span-2"><p className="mut text-sm mb-3">main тармағы файлды өзгертті, ал feature/cleanup тармағы жойды. Шешімін таңдаңыз.</p>
+<pre className="text-xs overflow-x-auto p-3 rounded-xl bg-black/40 text-amber-200">{'$ git merge feature/cleanup\nCONFLICT (modify/delete): board-layout.json'}{fix&&(fix==='keep'?'\n$ git add board-layout.json':'\n$ git rm board-layout.json')+'\n$ git commit -m "Resolve board-layout conflict"\n✓ Қақтығыс шешілді'}</pre>
+<div className="flex flex-wrap gap-2 mt-3"><button className="btn pri" onClick={()=>setFix('keep')}>Өзгертілген файлды қалдыру</button><button className="btn" onClick={()=>setFix('rm')}>Жоюды қабылдау</button><button className="btn" onClick={()=>setFix('')}>Қайта бастау</button></div></Card></div>}
+
+function App(){
+const [tasks,setTasks]=useStore<Task[]>('tf-tasks',SEED);
+const [log,setLog]=useStore<string[]>('tf-log',['Демонстрациялық деректер жүктелді']);
+const [me,setMe]=useStore('tf-me',{name:'Каркенов Алдияр',mail:'aldiyar@example.com',ava:'',mode:'dark',notify:true,tz:'Asia/Almaty'});
+const [page,setPage]=useState('dash');const [edit,setEdit]=useState<any>(null);const [del,setDel]=useState<Task|null>(null);
+const [q,setQ]=useState('');const [fs,setFs]=useState('');const [fp,setFp]=useState('');const [fa,setFa]=useState('');
+const [now,setNow]=useState(new Date());const [month,setMonth]=useState(T0.slice(0,7));const [toast,setToast]=useState('');
+useEffect(()=>{const i=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(i)},[]);
+useEffect(()=>{document.documentElement.dataset.mode=me.mode},[me.mode]);
+useEffect(()=>{if(!toast)return;const i=setTimeout(()=>setToast(''),2500);return()=>clearTimeout(i)},[toast]);
+const note=(s:string)=>{setLog(l=>[s,...l].slice(0,8));if(me.notify)setToast(s)};
+const move=(id:number,status:TaskStatus)=>{const t=tasks.find(x=>x.id===id);if(!t||t.status===status)return;setTasks(tasks.map(x=>x.id===id?{...x,status}:x));note(`«${t.title}» → ${ST[status][0]}`)};
+const save=(e:any)=>{e.preventDefault();if(!edit.title.trim())return;const isNew=!edit.id;setTasks(isNew?[...tasks,{...edit,id:Date.now()}]:tasks.map(t=>t.id===edit.id?edit:t));note(`${isNew?'Қосылды':'Жаңартылды'}: ${edit.title} (${edit.assignee})`);setEdit(null)};
+const add=(status=TaskStatus.TODO)=>setEdit({title:'',desc:'',assignee:PEOPLE[0],deadline:today(me.tz),priority:'Medium',status});
+const late=tasks.filter(t=>isOverdue(t,me.tz));
+const count=(s:string)=>tasks.filter(t=>t.status===s).length;
+const shown=tasks.filter(t=>(t.title+t.desc).toLowerCase().includes(q.toLowerCase())&&(!fs||t.status===fs)&&(!fp||t.priority===fp)&&(!fa||t.assignee===fa));
+const sel=(v:string,f:any,opts:any[],all?:string,label=all)=><select aria-label={label} className="inp !w-auto" value={v} onChange={e=>f(e.target.value)}>{all&&<option value="">{all}</option>}{opts.map(o=><option key={o} value={o}>{ST[o]?.[0]||o}</option>)}</select>;
+const item=(t:Task)=><MD key={t.id} layout="position" initial={{opacity:0,scale:.97}} animate={{opacity:1,scale:1}}><div draggable onDragStart={(e:any)=>e.dataTransfer.setData('id',String(t.id))} className={'glass lift p-4 mb-3 cursor-grab '+(isOverdue(t,me.tz)?'late':'')}>
+<div className="flex gap-2 items-start"><b className="flex-1">{t.title}</b><button aria-label="Өңдеу" onClick={()=>setEdit(t)}><Icon n="Pencil" s={15}/></button><button aria-label="Жою" onClick={()=>setDel(t)}><Icon n="Trash2" s={15}/></button></div>
+<p className="mut text-xs my-2">{t.desc}</p><div className="flex flex-wrap gap-2 items-center text-xs"><Tag c={PR[t.priority]}>{t.priority}</Tag><Tag c={ST[t.status][1]}>{ST[t.status][0]}</Tag><span>{t.assignee}</span><span style={{color:isOverdue(t,me.tz)?'#ff5470':''}}>{t.deadline}{isOverdue(t,me.tz)&&' · кешікті'}</span></div>
+<div className="mt-2">{sel(t.status,(s:TaskStatus)=>move(t.id,s),STATUSES,undefined,'Мәртебе')}</div></div></MD>;
+const monday=addDays(today(me.tz),-((new Date(today(me.tz)+'T12:00:00Z').getUTCDay()+6)%7));
+const week=['Дс','Сс','Ср','Бс','Жм','Сб','Жс'].map((d,i)=>{const day=addDays(monday,i);const a=tasks.filter(t=>t.deadline===day);return {d,all:a.length,done:a.filter(t=>t.status==='COMPLETED').length}});
+const max=Math.max(1,...week.map(w=>w.all));
+const [y,m]=month.split('-').map(Number);const off=(new Date(Date.UTC(y,m-1,1)).getUTCDay()+6)%7;const days=new Date(Date.UTC(y,m,0)).getUTCDate();
+const shift=(n:number)=>setMonth(new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7));
+const NAV=[['dash','LayoutDashboard','Шолу'],['kanban','Columns3','Kanban'],['list','List','Тізім'],['cal','Calendar','Күнтізбе'],['git','GitMerge','Git'],['me','Settings','Профиль']];
+return <div className="max-w-[1400px] mx-auto p-3 md:p-6 lg:flex gap-6">
+<nav className="glass p-3 mb-4 lg:w-52 lg:shrink-0 lg:self-start lg:sticky lg:top-6 flex lg:flex-col gap-1 overflow-x-auto"><h2 className="text-base p-2 flex gap-2 items-center"><Icon n="Workflow"/>TASKFLOW</h2>{NAV.map(([k,i,l])=><button key={k} onClick={()=>setPage(k)} className={'btn lg:!justify-start shrink-0 !border-transparent '+(page===k?'pri':'')}><Icon n={i}/>{l}</button>)}</nav>
+<main className="flex-1 min-w-0">
+<header className="flex flex-wrap gap-4 justify-between items-end mb-6"><div><h1 className="text-2xl md:text-4xl font-bold">{page==='dash'?`Қош келдіңіз, ${me.name.split(' ').pop()}`:NAV.find(n=>n[0]===page)![2]}</h1><p className="mut mt-2">{now.toLocaleString('kk-KZ',{timeZone:me.tz,dateStyle:'full',timeStyle:'medium'})}</p></div><button className="btn pri" onClick={()=>add()}><Icon n="Plus"/>Жаңа тапсырма</button></header>
+{['kanban','list','cal'].includes(page)&&<div className="flex flex-wrap gap-2 mb-4"><input className="inp !w-full sm:!w-64" placeholder="Тапсырма іздеу" value={q} onChange={e=>setQ(e.target.value)}/>{sel(fs,setFs,STATUSES,'Барлық мәртебе')}{sel(fp,setFp,Object.keys(PR),'Барлық приоритет')}{sel(fa,setFa,PEOPLE,'Барлық орындаушы')}</div>}
+{page==='dash'&&<div className="grid md:grid-cols-2 xl:grid-cols-4 gap-4">
+{[['Барлық тапсырма',tasks.length,'#7c6cff',''],['Орындалды',count('COMPLETED'),'#31d0a0','COMPLETED'],['Орындалуда',count('IN_PROGRESS'),'#4b8dff','IN_PROGRESS'],['Мерзімі өткен',late.length,'#ff5470','']].map(([l,n,c,s]:any,i)=><button key={l} onClick={()=>{setFs(s);setQ('');setFp('');setFa('');setPage('list')}} className="glass lift p-5 text-left"><div className="num text-5xl" style={{color:c}}>{n}</div><p className="mt-2 font-bold">{l}</p></button>)}
+<Card title="Апталық график (орындалды / барлығы)" className="md:col-span-2 xl:col-span-3"><div className="flex items-end gap-3 h-44">{week.map(w=><div key={w.d} className="flex-1 h-full flex flex-col justify-end items-center text-xs" title={`${w.done}/${w.all}`}><b>{w.done}/{w.all}</b><div className="w-full rounded-t-lg bg-indigo-500/30 flex items-end transition-all" style={{height:w.all/max*75+'%'}}><div className="w-full rounded-t-lg pri" style={{height:(w.all?w.done/w.all*100:0)+'%'}}/></div>{w.d}</div>)}</div></Card>
+<Card title="Приоритет">{Object.entries(PR).map(([p,c])=><Bar key={p} label={p} c={c} max={tasks.length} n={tasks.filter(t=>t.priority===p).length}/>)}</Card>
+<Card title="Мәртебе статистикасы" className="md:col-span-2">{STATUSES.map(s=><Bar key={s} label={ST[s][0]} c={ST[s][1]} max={tasks.length} n={count(s)}/>)}</Card>
+<Card title="Күй диаграммасы" className="md:col-span-2"><div className="flex flex-wrap items-center gap-2"><Tag c={ST.TODO[1]}>TODO</Tag>⇄<Tag c={ST.IN_PROGRESS[1]}>IN_PROGRESS</Tag>⇄<Tag c={ST.COMPLETED[1]}>COMPLETED</Tag></div><div className="mt-3 ml-24">⇅<br/><Tag c={ST.BLOCKED[1]}>BLOCKED</Tag></div><p className="mut text-xs mt-3">Негізгі жұмыс барысы көрсетілген; тақтада кез келген мәртебеге ауыстыруға болады.</p></Card>
+<Card title="Соңғы белсенділіктер" className="md:col-span-2 xl:col-span-4">{log.map((l,i)=><p key={i} className="text-sm py-2 border-b" style={{borderColor:'var(--line)'}}>{l}</p>)}</Card></div>}
+{page==='kanban'&&<div className="grid grid-flow-col auto-cols-[minmax(260px,1fr)] gap-4 overflow-x-auto pb-3">{STATUSES.map(s=><div key={s} onDragOver={e=>e.preventDefault()} onDrop={e=>move(+e.dataTransfer.getData('id'),s)} className="glass p-3 min-h-[400px]"><h3 className="text-sm mb-3 flex justify-between" style={{color:ST[s][1]}}>{ST[s][0]}<span>{shown.filter(t=>t.status===s).length}</span></h3>{shown.filter(t=>t.status===s).map(item)}<button className="btn w-full" onClick={()=>add(s)}><Icon n="Plus"/>Қосу</button></div>)}</div>}
+{page==='list'&&<div>{shown.length?shown.map(item):<p className="glass p-6">Тапсырма табылмады. Сүзгіні өзгертіңіз немесе жаңасын қосыңыз.</p>}</div>}
+{page==='cal'&&<Card><div className="flex justify-between items-center mb-4"><button className="btn" aria-label="Алдыңғы ай" onClick={()=>shift(-1)}><Icon n="ChevronLeft"/></button><h3>{month}</h3><button className="btn" aria-label="Келесі ай" onClick={()=>shift(1)}><Icon n="ChevronRight"/></button></div><div className="overflow-x-auto"><div className="grid grid-cols-7 gap-1 min-w-[640px]">{week.map(w=><b key={w.d} className="text-xs mut p-1">{w.d}</b>)}{Array(off).fill(0).map((_,i)=><div key={'e'+i}/>)}{Array.from({length:days},(_,i)=>{const d=`${month}-${String(i+1).padStart(2,'0')}`;return <div key={d} className="min-h-[90px] rounded-xl p-1 border" style={{borderColor:d===today(me.tz)?'var(--ac)':'var(--line)'}}><small>{i+1}</small>{shown.filter(t=>t.deadline===d).map(t=><button key={t.id} onClick={()=>setEdit(t)} className="block w-full text-left text-[11px] rounded p-1 mt-1 truncate" style={{background:(isOverdue(t,me.tz)?'#ff5470':ST[t.status][1])+'33'}}>{t.title}</button>)}</div>})}</div></div></Card>}
+{page==='git'&&<Git/>}
+{page==='me'&&<div className="grid md:grid-cols-2 gap-4"><Card title="Профиль"><div className="w-20 h-20 rounded-full pri grid place-items-center text-3xl mb-4">{me.ava||me.name[0]}</div>{[['name','Аты-жөні'],['mail','Электрондық пошта'],['ava','Аватар (эмодзи)']].map(([k,l])=><label key={k} className="block mb-3 text-sm">{l}<input className="inp mt-1" type={k==='mail'?'email':'text'} maxLength={k==='ava'?2:60} value={me[k]} onChange={e=>setMe({...me,[k]:e.target.value})}/></label>)}<p className="mut text-sm">П-24-64гб тобы, 9-нұсқа</p></Card>
+<Card title="Баптаулар"><button className="btn w-full mb-3" onClick={()=>setMe({...me,mode:me.mode==='dark'?'light':'dark'})}><Icon n={me.mode==='dark'?'Sun':'Moon'}/>{me.mode==='dark'?'Light':'Dark'} режиміне ауысу</button><label className="flex gap-2 mb-3"><input type="checkbox" checked={me.notify} onChange={e=>setMe({...me,notify:e.target.checked})}/>Хабарландыруларды көрсету</label><p className="text-sm mb-1">Уақыт белдеуі</p>{sel(me.tz,(tz:string)=>setMe({...me,tz}),['Asia/Almaty','UTC','Europe/London','Asia/Tokyo'],undefined,'Уақыт белдеуі')}<button className="btn w-full mt-4" onClick={()=>{setTasks(SEED);setLog(['Демо деректер қалпына келтірілді'])}}>Демо деректерді қалпына келтіру</button></Card></div>}
+</main>
+{(edit||del)&&<div className="fixed inset-0 bg-black/60 grid place-items-center p-4 z-20 overflow-y-auto"><MD initial={{opacity:0,y:30}} animate={{opacity:1,y:0}} className="glass p-6 w-full max-w-md" style={{background:'var(--bg)'}}>
+{del?<div><h3 className="mb-4">«{del.title}» жойылсын ба?</h3><div className="flex gap-2"><button className="btn pri" onClick={()=>{setTasks(tasks.filter(t=>t.id!==del.id));note('Жойылды: '+del.title);setDel(null)}}>Жою</button><button className="btn" onClick={()=>setDel(null)}>Бас тарту</button></div></div>:
+<form onSubmit={save} className="grid gap-3"><h3>{edit.id?'Тапсырманы өңдеу':'Жаңа тапсырма'}</h3><input autoFocus required className="inp" placeholder="Атауы" value={edit.title} onChange={e=>setEdit({...edit,title:e.target.value})}/><textarea className="inp" rows={3} placeholder="Сипаттамасы" value={edit.desc} onChange={e=>setEdit({...edit,desc:e.target.value})}/><input required type="date" aria-label="Мерзімі" className="inp" value={edit.deadline} onChange={e=>setEdit({...edit,deadline:e.target.value})}/>
+<div className="flex flex-wrap gap-2">{sel(edit.assignee,(assignee:string)=>setEdit({...edit,assignee}),PEOPLE,undefined,'Орындаушы')}{sel(edit.priority,(priority:string)=>setEdit({...edit,priority}),Object.keys(PR),undefined,'Приоритет')}{sel(edit.status,(status:string)=>setEdit({...edit,status}),STATUSES,undefined,'Мәртебе')}</div>
+<div className="flex gap-2"><button className="btn pri" type="submit">Сақтау</button><button className="btn" type="button" onClick={()=>setEdit(null)}>Бас тарту</button></div></form>}</MD></div>}
+{toast&&<div role="status" className="fixed bottom-4 right-4 left-4 sm:left-auto glass p-4 z-30">{toast}</div>}
+</div>}
+ReactDOM.createRoot(document.getElementById('root')!).render(<App/>);
+</script>
+</body>
+</html>
